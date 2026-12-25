@@ -1,0 +1,18 @@
+name: build-ipa
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned
+        run: |
+          xcodebuild -project Twinkle.xcodeproj -scheme TwinkleiOS -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath build 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0 || (grep -E 'error:' build.log | head -50; exit 1)
+          APP=$(find build -name 'Twinkle.app' -path '*Release-iphoneos*' | head -1); echo $APP; ls $APP
+          mkdir -p Payload; cp -R $APP Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload Twinkle-unsigned.ipa
+          unzip -l Twinkle-unsigned.ipa | head -30; ls -lh Twinkle-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Twinkle-unsigned-ipa
+          path: Twinkle-unsigned.ipa
